@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CLOSAT generator kombinacija</title>
+  <style>
+    :root{
+      --bg:#e9f0f7;
+      --card:#ffffff;
+      --border:#cfd9e6;
+      --text:#1f2d3d;
+      --muted:#5b6b7c;
+      --accent:#007acc;
+      --accent-dark:#005f99;
+      --shadow:0 4px 10px rgba(0,0,0,0.08);
+      --radius:12px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Arial, sans-serif;
+      background:var(--bg);
+      color:var(--text);
+      padding:28px 16px 40px;
+    }
+    .container{
+      max-width:980px;
+      margin:0 auto;
+      background:var(--card);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      padding:28px 20px 32px;
+    }
+    h1{
+      margin:0;
+      text-align:center;
+      color:#004080;
+      font-size:clamp(1.9rem, 4vw, 2.7rem);
+      line-height:1.15;
+    }
+    .subtitle{
+      text-align:center;
+      color:var(--muted);
+      margin:10px auto 0;
+      max-width:720px;
+      font-size:1rem;
+    }
+    .toolbar{
+      display:flex;
+      gap:12px;
+      justify-content:center;
+      flex-wrap:wrap;
+      margin-top:24px;
+    }
+    button{
+      appearance:none;
+      border:none;
+      border-radius:8px;
+      padding:12px 18px;
+      background:var(--accent);
+      color:#fff;
+      font-size:1rem;
+      cursor:pointer;
+      transition:background .2s ease, transform .05s ease;
+    }
+    button:hover{background:var(--accent-dark)}
+    button:active{transform:translateY(1px)}
+    button.secondary{
+      background:#edf4fb;
+      color:#004080;
+      border:1px solid #c6d9ee;
+    }
+    button.secondary:hover{
+      background:#ddeefe;
+    }
+    .status{
+      margin:16px auto 0;
+      text-align:center;
+      min-height:24px;
+      color:var(--muted);
+      font-size:.95rem;
+      max-width:760px;
+    }
+    .status.error{
+      color:#9f1d1d;
+      font-weight:bold;
+    }
+    .grid{
+      display:grid;
+      grid-template-columns:repeat(2, minmax(0, 1fr));
+      gap:16px;
+      margin-top:28px;
+    }
+    .item{
+      border:1px solid var(--border);
+      border-radius:12px;
+      background:#fbfdff;
+      padding:16px;
+      min-height:132px;
+    }
+    .label{
+      font-size:.9rem;
+      color:#004080;
+      font-weight:bold;
+      margin-bottom:10px;
+      text-transform:uppercase;
+      letter-spacing:.03em;
+    }
+    .value{
+      font-size:1.06rem;
+      line-height:1.45;
+      white-space:pre-wrap;
+      word-break:break-word;
+    }
+    .footer-note{
+      margin-top:26px;
+      padding:14px 16px;
+      background:#f6f9fc;
+      border:1px solid var(--border);
+      border-radius:10px;
+      color:var(--muted);
+      font-size:.92rem;
+      line-height:1.45;
+    }
+    .footer-note code{
+      background:#eef3f8;
+      padding:2px 6px;
+      border-radius:6px;
+      font-family:ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size:.9em;
+    }
+    @media (max-width:720px){
+      .container{padding:22px 14px 26px}
+      .grid{grid-template-columns:1fr}
+      .item{min-height:auto}
+      button{width:100%}
+      .toolbar{align-items:stretch}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>CLOSAT generator kombinacija</h1>
+    <p class="subtitle">
+      Klikni na dugme i generiši novu kombinaciju za Character, Location, Object, Situation, Action i Theme.
+    </p>
+
+    <div class="toolbar">
+      <button id="generateBtn">Generiši novu kombinaciju</button>
+      <button id="copyBtn" class="secondary">Kopiraj kombinaciju</button>
+    </div>
+
+    <div id="status" class="status">Učitavanje podataka…</div>
+
+    <div class="grid">
+      <div class="item">
+        <div class="label">C — Character (lik)</div>
+        <div class="value" id="character">—</div>
+      </div>
+      <div class="item">
+        <div class="label">L — Location (lokacija)</div>
+        <div class="value" id="location">—</div>
+      </div>
+      <div class="item">
+        <div class="label">O — Object (objekat)</div>
+        <div class="value" id="object">—</div>
+      </div>
+      <div class="item">
+        <div class="label">S — Situation (situacija)</div>
+        <div class="value" id="situation">—</div>
+      </div>
+      <div class="item">
+        <div class="label">A — Action (radnja)</div>
+        <div class="value" id="action">—</div>
+      </div>
+      <div class="item">
+        <div class="label">T — Theme (tema)</div>
+        <div class="value" id="theme">—</div>
+      </div>
+    </div>
+
+    <div class="footer-note">
+      Ako se podaci ne učitaju, Sheet mora biti javno dostupan za čitanje. Najjednostavnije je da objaviš ili podeliš tabelu tako da CSV link radi.
+      U ovoj verziji stranica čita podatke direktno sa Google Sheeta.
+    </div>
+  </div>
+
+  <script>
+    const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/1IuXadzClEBB_m2zhoEd0ti9regdx7yGv/export?format=csv&gid=1174537568";
+
+    let rows = [];
+
+    function parseCsvLine(line) {
+      const result = [];
+      let current = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        const next = line[i + 1];
+
+        if (char === '"' && inQuotes && next === '"') {
+          current += '"';
+          i++;
+        } else if (char === '"') {
+          inQuotes = !inQuotes;
+        } else if (char === ',' && !inQuotes) {
+          result.push(current);
+          current = "";
+        } else {
+          current += char;
+        }
+      }
+      result.push(current);
+      return result;
+    }
+
+    function parseCsv(text) {
+      const lines = text
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n')
+        .split('\n')
+        .filter(line => line.trim() !== "");
+
+      return lines.map(parseCsvLine);
+    }
+
+    function randomItem(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function setValue(id, value) {
+      document.getElementById(id).textContent = value || "—";
+    }
+
+    function setStatus(message, isError = false) {
+      const el = document.getElementById("status");
+      el.textContent = message;
+      el.className = isError ? "status error" : "status";
+    }
+
+    function buildColumns(data) {
+      if (!data.length) return null;
+
+      const header = data[0].map(cell => (cell || "").trim().toLowerCase());
+      const body = data.slice(1);
+
+      const findIndex = (names) => header.findIndex(h => names.includes(h));
+
+      const indexes = {
+        character: findIndex(["character", "c", "lik"]),
+        location: findIndex(["location", "l", "lokacija"]),
+        object: findIndex(["object", "o", "objekat"]),
+        situation: findIndex(["situation", "s", "situacija"]),
+        action: findIndex(["action", "a", "radnja"]),
+        theme: findIndex(["theme", "t", "tema"])
+      };
+
+      const out = {};
+      for (const [key, index] of Object.entries(indexes)) {
+        if (index === -1) {
+          out[key] = [];
+        } else {
+          out[key] = body
+            .map(row => (row[index] || "").trim())
+            .filter(Boolean);
+        }
+      }
+      return out;
+    }
+
+    function generateCombination() {
+      if (!rows.length) {
+        setStatus("Podaci još nisu učitani.", true);
+        return;
+      }
+
+      const columns = buildColumns(rows);
+      if (!columns) {
+        setStatus("Tabela je prazna.", true);
+        return;
+      }
+
+      const required = ["character", "location", "object", "situation", "action", "theme"];
+      const missing = required.filter(key => !columns[key] || columns[key].length === 0);
+
+      if (missing.length) {
+        setStatus("Nedostaju neki stupci ili su prazni: " + missing.join(", "), true);
+        return;
+      }
+
+      setValue("character", randomItem(columns.character));
+      setValue("location", randomItem(columns.location));
+      setValue("object", randomItem(columns.object));
+      setValue("situation", randomItem(columns.situation));
+      setValue("action", randomItem(columns.action));
+      setValue("theme", randomItem(columns.theme));
+
+      setStatus("Nova kombinacija je generisana.");
+    }
+
+    async function loadSheet() {
+      try {
+        setStatus("Učitavanje podataka…");
+        const response = await fetch(SHEET_CSV_URL, { cache: "no-store" });
+
+        if (!response.ok) {
+          throw new Error("CSV nije dostupan.");
+        }
+
+        const text = await response.text();
+        rows = parseCsv(text);
+
+        if (!rows.length) {
+          throw new Error("Tabela je prazna.");
+        }
+
+        generateCombination();
+      } catch (error) {
+        console.error(error);
+        setStatus("Podaci nisu učitani. Proveri da li je Google Sheet javno dostupan za čitanje.", true);
+      }
+    }
+
+    async function copyCombination() {
+      const text = [
+        "C — Character: " + document.getElementById("character").textContent,
+        "L — Location: " + document.getElementById("location").textContent,
+        "O — Object: " + document.getElementById("object").textContent,
+        "S — Situation: " + document.getElementById("situation").textContent,
+        "A — Action: " + document.getElementById("action").textContent,
+        "T — Theme: " + document.getElementById("theme").textContent
+      ].join("\n");
+
+      try {
+        await navigator.clipboard.writeText(text);
+        setStatus("Kombinacija je kopirana.");
+      } catch (error) {
+        setStatus("Kopiranje nije uspelo.", true);
+      }
+    }
+
+    document.getElementById("generateBtn").addEventListener("click", generateCombination);
+    document.getElementById("copyBtn").addEventListener("click", copyCombination);
+    window.addEventListener("DOMContentLoaded", loadSheet);
+  </script>
+</body>
+</html>
